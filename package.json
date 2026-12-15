@@ -3,6 +3,7 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@dgreenheck/ez-tree": "^1.1.0",
     "playwright-core": "^1.56.1",
     "prettier": "^3.10.3",
     "vite": "^6.4.6"

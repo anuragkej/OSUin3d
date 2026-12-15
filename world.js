@@ -1,8 +1,10 @@
 import * as T from "three";
 import data from "./map.json";
-import skyURL from "./sky.jpg";
+import skyURL from "./clouds.jpg";
+import normals from "./brick-normal.jpg";
+import { gardens, landscape } from "./landscape.js";
 import brickURL from "./brick.jpg";
-import grassURL from "./grass.jpg";
+import grassURL from "./node_modules/@dgreenheck/ez-tree/src/app/public/grass.jpg";
 import concreteURL from "./concrete.jpg";
 import { controls } from "./controls.js";
 
@@ -32,7 +34,7 @@ const sky = texture(skyURL, 1);
 sky.mapping = T.EquirectangularReflectionMapping;
 scene.background = sky;
 scene.fog = new T.FogExp2(0xd7e2e8, 0.0036);
-const sun = new T.DirectionalLight(0xffebcb, 2.45);
+const sun = new T.DirectionalLight(0xffe3ba, 3.9);
 sun.castShadow = true;
 sun.shadow.mapSize.setScalar(mobile ? 1536 : 4096);
 Object.assign(sun.shadow.camera, {
@@ -46,12 +48,24 @@ Object.assign(sun.shadow.camera, {
 sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.normalBias = 0.055;
 sun.shadow.bias = -0.00012;
-scene.add(sun, sun.target, new T.HemisphereLight(0xe2efff, 0xffe2ce, 1.64));
+scene.add(sun, sun.target, new T.HemisphereLight(0xcddfff, 0xf6d6be, 1.54));
 const matte = (color, map = null) =>
   new T.MeshLambertMaterial({ color, map, side: T.DoubleSide });
 const brick = texture(brickURL, 2.9),
   concrete = texture(concreteURL, 4);
-const masonry = [0xcd9985, 0xecc4ac, 0xb48b7e].map((c) => matte(c, brick));
+const normalMap = texture(normals, 2.9);
+normalMap.colorSpace = T.NoColorSpace;
+const masonry = [0xd69c88, 0xecc4ac, 0xbf8e7b].map(
+  (color) =>
+    new T.MeshStandardMaterial({
+      color,
+      map: brick,
+      normalMap,
+      normalScale: new T.Vector2(0.68, 0.68),
+      roughness: 0.83,
+      side: T.DoubleSide,
+    }),
+);
 const stone = matte(0xe1d7c8, concrete),
   roof = matte(0x595657),
   road = matte(0x545354, concrete);
@@ -59,12 +73,17 @@ const metal = matte(0x292d2f),
   trim = matte(0xd7cbb7),
   red = matte(0xbb102b),
   white = matte(0xfff9ed);
-const glass = [0x304453, 0x192734, 0x516670, 0x7a8383].map(
+const probe = new T.WebGLCubeRenderTarget(256, {
+  generateMipmaps: true,
+  minFilter: T.LinearMipmapLinearFilter,
+});
+const capture = new T.CubeCamera(0.3, 360, probe);
+const glass = [0x253340, 0x192734, 0x475760, 0x697477].map(
   (color, i) =>
     new T.MeshPhongMaterial({
       color,
-      envMap: sky,
-      reflectivity: [0.14, 0.085, 0.18, 0.12][i],
+      envMap: probe.texture,
+      reflectivity: [0.56, 0.48, 0.38, 0.3][i],
       combine: T.MixOperation,
       shininess: 65,
     }),
@@ -99,7 +118,7 @@ function flat(mat, p, h) {
     tri(mat, v[a], v[b], v[c]);
 }
 flat(
-  matte(0xacc284, texture(grassURL, 8)),
+  matte(0xc9eead, texture(grassURL, 5)),
   [
     [-800, -800],
     [800, -800],
@@ -110,6 +129,7 @@ flat(
 );
 const paved = matte(0xfff6ed, concrete),
   plaza = matte(0xdfc1a8, concrete);
+const seams = matte(0xb4ab9e);
 flat(
   plaza,
   [
@@ -151,6 +171,24 @@ for (const [kind, area, oak, p] of data.paths) {
     const v = (u, l, k) => [u + c * 0.34 * k, l + s * 0.34 * k];
     const [u, l] = v(x, y, -1),
       [U, L] = v(X, Y, 1);
+    if (mat !== road) {
+      const len = Math.hypot(X - x, Y - y);
+      for (let d = 1.4; d < len; d += 2.15)
+        box(seams, x + c * d, y + s * d, h + 0.001, 0.015, r * 2, 0.003, a);
+      for (const side of [-1, 1]) {
+        const offset = side * (r - 0.095);
+        box(
+          seams,
+          (x + X) / 2 - s * offset,
+          (y + Y) / 2 + c * offset,
+          h + 0.001,
+          len,
+          0.021,
+          0.003,
+          a,
+        );
+      }
+    }
     flat(
       mat,
       [
@@ -228,13 +266,31 @@ const banner = paint(512, (c) => {
   c.fillText("STATE", 256, 350);
 });
 function tower() {
-  box(trim, 4.23, 106.68, 1.1, 7, 7, 2.2, 0.124);
+  for (const [h, w, b] of [
+    [0.23, 7.7, 0.43],
+    [0.54, 7.35, 0.2],
+    [2.16, 7.22, 0.23],
+    [22.34, 7.07, 0.22],
+    [22.85, 7.35, 0.31],
+  ]) {
+    box(stone, 4.23, 106.68, h, w, w, b, 0.124);
+  }
   for (let j = 0; j < 4; j++) {
     const a = 0.124 + (j * Math.PI) / 2,
       s = Math.sin(a),
       c = Math.cos(a);
-    panel(clock, 4.23 + 3.38 * s, 106.68 - 3.38 * c, 19.5, 5.25, 5.25, a);
+    const band = (m, u, v, h, w, d, b) =>
+      box(m, 4.23 + c * u + s * v, 106.68 + s * u - c * v, h, w, d, b, a);
+    for (let k = -2; k <= 2; k++)
+      band(stone, k * 1.38, 3.39, 1.33, 1.36, 0.19, 1.42);
+    band(metal, 0, 3.38, 19.5, 5.48, 0.18, 5.48);
+    panel(clock, 4.23 + 3.49 * s, 106.68 - 3.49 * c, 19.5, 5.25, 5.25, a);
+    for (const side of [-1, 1]) {
+      band(stone, 3.14 * side, 3.36, 9.45, 0.28, 0.27, 14.15);
+      band(trim, 3.14 * side, 3.36, 19.5, 0.3, 0.27, 5.4);
+    }
     if (j % 2 === 0) {
+      band(metal, 0, 3.37, 9.2, 5.45, 0.17, 12.76);
       const screen = paint(
         512,
         (c) => {
@@ -250,7 +306,7 @@ function tower() {
         },
         1240,
       );
-      panel(screen, 4.23 + 3.38 * s, 106.68 - 3.38 * c, 9.2, 5.1, 12.4, a);
+      panel(screen, 4.23 + 3.48 * s, 106.68 - 3.48 * c, 9.2, 5.1, 12.4, a);
     }
   }
   box(trim, 4.23, 106.68, 16.5, 6.95, 6.95, 0.35, 0.124);
@@ -298,18 +354,58 @@ for (const [name, floors, type, p] of data.buildings) {
       for (let j = -1; j <= 1; j++)
         detail(metal, len * 0.48 + 2 * j, -6, h + 1.21, 1.45, 1.45, 0.15);
     }
-    if (modern) detail(trim, len / 2, 0, h - 0.84, len, 0.48, 0.18);
+    if (modern) {
+      detail(trim, len / 2, 0, h - 0.84, len, 0.48, 0.18);
+      detail(mat, len / 2, 0.11, h - 0.48, len, 0.53, 0.52);
+      detail(trim, len / 2, 0.14, h + 0.12, len + 0.12, 0.88, 0.13);
+      if (scott) detail(trim, len / 2, 0.14, 2 * floor + 0.18, len, 0.57, 0.28);
+    }
     for (let j = 0; j < n; j++) {
       const u = bay * (j + 0.5);
-      if (modern && j % 2 === 0)
-        detail(mat, bay * j, 0.05, h / 2, 0.45, 0.42, h - 0.4);
+      if (modern) {
+        const pier = bay * j + 0.22;
+        detail(mat, pier, 0.15, h / 2, 0.54, 0.62, h - 0.25);
+        detail(trim, pier, 0.15, 1, 0.62, 0.76, 2);
+        detail(trim, pier, 0.15, h - 0.92, 0.67, 0.76, 0.22);
+      }
       for (let k = 0; k < floors; k++) {
         const lobby = rec || k === 0 || (scott && k === 1);
         const w = bay * (lobby ? 0.9 : floors > 9 ? 0.8 : 0.57),
           b = floor * (lobby ? 0.88 : 0.57),
           z = (k + 0.54) * floor;
         detail(metal, u, 0.079, z, w + 0.16, 0.18, b + 0.16);
-        detail(glass[Math.floor(random() * 4)], u, 0.18, z, w, 0.044, b);
+        detail(
+          glass[lobby ? 0 : Math.floor(random() * 4)],
+          u,
+          0.18,
+          z,
+          w,
+          0.044,
+          b,
+        );
+        if (!lobby && modern) {
+          detail(metal, u, 0.212, z + b * 0.23, w, 0.098, 0.063);
+          for (const side of [-1, 1])
+            detail(
+              mat,
+              u + side * (w / 2 + 0.17),
+              0.125,
+              z,
+              0.19,
+              0.43,
+              b + 0.24,
+            );
+          detail(mat, u, 0.12, z + b / 2 + 0.17, w + 0.55, 0.42, 0.24);
+        }
+        if (lobby) {
+          detail(metal, u, 0.21, z - b / 2 + 0.08, w, 0.105, 0.14);
+          if (k === 0 && j === Math.floor(n / 2) && len > 19) {
+            for (const side of [-1, 1]) {
+              detail(trim, u + side * 0.11, 0.32, 1.19, 0.035, 0.052, 0.57);
+              detail(metal, u + side * 0.87, 0.245, 1.25, 0.083, 0.16, 2.5);
+            }
+          }
+        }
         if (lobby || modern) detail(metal, u, 0.22, z, 0.065, 0.09, b);
         if (lobby) detail(metal, u, 0.22, z + b * 0.24, w, 0.09, 0.09);
         else detail(trim, u, 0.135, z - b * 0.5 - 0.08, w + 0.28, 0.38, 0.14);
@@ -347,46 +443,8 @@ for (const [mat, v] of surfaces) {
   g.computeVertexNormals();
   mesh(g, mat, mat !== road && mat !== paved && mat !== plaza);
 }
-// Branch silhouettes are generated once and shared by all the trees.
-function canopy(hue) {
-  return paint(1024, (c) => {
-    function branch(x, y, a, l, r, depth) {
-      const X = x + Math.sin(a) * l,
-        Y = y - Math.cos(a) * l;
-      c.strokeStyle = "#514339";
-      c.lineWidth = r;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(X, Y);
-      c.stroke();
-      if (depth) {
-        for (const turn of [-1, 0, 1])
-          branch(
-            X,
-            Y,
-            a * 0.78 + turn * (0.42 + random() * 0.66),
-            l * (0.58 + random() * 0.19),
-            r * 0.62,
-            depth - 1,
-          );
-      } else {
-        for (let k = 0; k < 118; k++) {
-          const u = X + (random() + random() - 1) * 78,
-            v = Y + (random() + random() - 1) * 68;
-          c.fillStyle = `hsl(${hue + random() * 26},${35 + random() * 32}%,${17 + (Y - v) * 0.22 + random() * 26}%)`;
-          c.beginPath();
-          c.ellipse(u, v, 4 + random() * 7, 4, random() * 3, 0, 7);
-          c.fill();
-        }
-      }
-    }
-    c.translate(512, 685);
-    c.scale(0.66, 0.92);
-    c.translate(-512, -685);
-    for (let i = -2; i <= 2; i++) branch(512, 915, i * 0.32, 236, 15, 5);
-  });
-}
-const bark = matte(0x59483a);
+const updateTrees = landscape(scene, data.trees, texture, random, mobile);
+gardens(scene, box, stone, random);
 const shadow = new T.MeshBasicMaterial({
   transparent: true,
   depthWrite: false,
@@ -401,62 +459,87 @@ const shadow = new T.MeshBasicMaterial({
 const plane = new T.PlaneGeometry();
 const ao = new T.InstancedMesh(plane, shadow, data.trees.length);
 scene.add(ao);
-for (let k = 0; k < 3; k++) {
-  const leaves = matte(0xffffff, canopy(60 + k * 11));
-  leaves.alphaTest = 0.38;
-  const trees = new T.InstancedMesh(
-    plane,
-    leaves,
-    4 * Math.ceil(data.trees.length / 3),
-  );
-  let count = 0;
-  data.trees.forEach(([x, y], i) => {
-    if (i % 3 !== k) return;
-    const size = 7 + random() * 7;
-    box(bark, x, y, 1.84, size * 0.021, size * 0.021, 3.8);
-    dummy.position.set(x, 0.046, -y);
-    dummy.rotation.set(-Math.PI / 2, 0, 0);
-    dummy.scale.setScalar(size * 0.68);
-    dummy.updateMatrix();
-    ao.setMatrixAt(i, dummy.matrix);
-    dummy.position.y = 1.55 + size / 2;
-    dummy.scale.setScalar(size);
-    for (let j = 0; j < 3; j++) {
-      dummy.rotation.set(0, (j * Math.PI) / 3 + i, 0);
-      dummy.updateMatrix();
-      trees.setMatrixAt(count++, dummy.matrix);
-    }
-    dummy.rotation.set(-Math.PI / 2, i, 0);
-    dummy.scale.setScalar(size * 0.77);
-    dummy.position.y += size * 0.08;
-    dummy.updateMatrix();
-    trees.setMatrixAt(count++, dummy.matrix);
-  });
-  trees.count = count;
-  trees.castShadow = trees.receiveShadow = true;
-  scene.add(trees);
-}
+data.trees.forEach(([x, y], i) => {
+  const size = 7 + random() * 7;
+  dummy.position.set(x, 0.046, -y);
+  dummy.rotation.set(-Math.PI / 2, 0, 0);
+  dummy.scale.setScalar(size * 0.68);
+  dummy.updateMatrix();
+  ao.setMatrixAt(i, dummy.matrix);
+});
+const wood = matte(0x995d36);
 for (let i = 0; i < 7; i++) {
   const y = 7 + i * 14,
     x = 23 - y * 0.135;
-  box(metal, x, y, 2.45, 0.135, 0.135, 4.9);
-  box(metal, x, y, 5, 0.68, 0.68, 0.12);
-  box(white, x, y, 4.83, 0.31, 0.31, 0.24);
+  for (const [top, bottom, h, z] of [
+    [0.059, 0.101, 4.91, 2.46],
+    [0.14, 0.22, 0.54, 0.27],
+    [0.36, 0.28, 0.1, 4.97],
+    [0.28, 0.17, 0.24, 4.8],
+    [0.35, 0.23, 0.08, 5.05],
+  ]) {
+    const post = mesh(
+      new T.CylinderGeometry(top, bottom, h, 16),
+      z === 4.8 ? white : metal,
+    );
+    post.position.set(x, z, -y);
+  }
+  for (const z of [2.86, 4.6]) box(metal, x + 0.5, y, z, 1.08, 0.052, 0.047);
   box(red, x + 0.5, y, 3.73, 0.89, 0.055, 1.7);
   panel(banner, x + 0.5, y - 0.035, 3.78, 0.85, 1, 0);
-  const wood = matte(0x995d36);
+  for (let k = 0; k < 4; k++)
+    box(wood, x, y + 3.55, 0.68 + k * 0.107, 1.9, 0.068, 0.085);
   for (let j = 0; j < 5; j++)
     box(wood, x, y + 3 + j * 0.12, 0.53, 1.9, 0.104, 0.08);
-  for (const side of [-1, 1])
+  for (const side of [-1, 1]) {
     box(metal, x + side * 0.7, y + 3.24, 0.26, 0.1, 0.56, 0.5);
+    box(metal, x + side * 0.7, y + 3.62, 0.72, 0.064, 0.064, 0.65);
+    box(metal, x + side * 0.9, y + 3.26, 0.73, 0.055, 0.58, 0.055);
+    box(metal, x + side * 0.9, y + 3.04, 0.62, 0.055, 0.055, 0.23);
+  }
 }
-const cube = new T.BoxGeometry();
+const cube = new T.BoxGeometry(),
+  windows = [];
 for (const [mat, ms] of batches) {
-  const group = new T.InstancedMesh(cube, mat, ms.length);
-  ms.forEach((m, i) => group.setMatrixAt(i, m));
-  group.castShadow = !glass.includes(mat);
-  group.receiveShadow = true;
-  scene.add(group);
+  let material = mat;
+  // Use metres on pilasters instead of stretching one UV tile up seven floors.
+  if (masonry.includes(mat) || mat === stone) {
+    const tile = mat.clone();
+    tile.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <uv_vertex>",
+        `
+       #include <uv_vertex>
+       vec3 extent=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+       vec2 metres=abs(normal.y)>.5?extent.xz:abs(normal.x)>.5?extent.zy:extent.xy;
+       vMapUv*=metres;
+       #ifdef USE_NORMALMAP
+         vNormalMapUv*=metres;
+       #endif
+     `,
+      );
+    };
+    material = tile;
+  }
+  // Let the camera and sun cull distant blocks independently.
+  const cells = new Map();
+  for (const m of ms) {
+    const id =
+      ms.length < 800
+        ? 0
+        : Math.floor(m.elements[12] / 100) * 100 +
+          Math.floor(m.elements[14] / 100);
+    if (!cells.has(id)) cells.set(id, []);
+    cells.get(id).push(m);
+  }
+  for (const cell of cells.values()) {
+    const group = new T.InstancedMesh(cube, material, cell.length);
+    cell.forEach((m, i) => group.setMatrixAt(i, m));
+    group.castShadow = !glass.includes(mat);
+    if (glass.includes(mat)) windows.push(group);
+    group.receiveShadow = true;
+    scene.add(group);
+  }
 }
 const move = controls(camera, renderer.domElement, data.buildings);
 let last = performance.now(),
@@ -469,17 +552,25 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight);
 }
 resize();
+T.DefaultLoadingManager.onLoad = () => {
+  sx = Infinity;
+};
 window.addEventListener("resize", resize);
 renderer.setAnimationLoop((now) => {
   move(Math.min(0.08, (now - last) / 1000));
   last = now;
   const { x, z } = camera.position;
+  updateTrees(x, z);
   if (Math.hypot(sx - x, sz - z) > 32) {
     sx = x;
     sz = z;
     sun.target.position.set(x, 0, z);
-    sun.position.set(x + 64, 145, z + 105);
+    sun.position.set(x + 37, 122, z + 145);
     renderer.shadowMap.needsUpdate = true;
+    for (const window of windows) window.visible = false;
+    capture.position.set(x, 5, z);
+    capture.update(renderer, scene);
+    for (const window of windows) window.visible = true;
   }
   renderer.render(scene, camera);
 });
