@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,user-scalable=no"
+  />
+  <title>North Campus • Ohio State, Columbus</title>
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ba1234'/%3E%3Cpath d='M6 23L16 5L26 23L16 19Z' fill='white'/%3E%3C/svg%3E"
+  />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #243339;
+      color: white;
+      font: 14px system-ui;
+      user-select: none;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    header,
+    nav,
+    aside,
+    #stick {
+      position: fixed;
+      background: #14181cdb;
+      border: 1px solid #ffffff36;
+      backdrop-filter: blur(14px);
+      border-radius: 14px;
+      box-shadow: 0 4px 20px #0002;
+    }
+    header {
+      left: 18px;
+      top: 18px;
+      padding: 13px 19px;
+      border-left: 5px solid #da233f;
+    }
+    small {
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      font-size: 10px;
+      color: #ddd;
+      font-weight: 650;
+    }
+    strong {
+      display: block;
+      font-size: 20px;
+      letter-spacing: -0.6px;
+      margin-top: 2px;
+    }
+    nav {
+      top: 18px;
+      right: 18px;
+      display: flex;
+      padding: 5px;
+      gap: 3px;
+    }
+    button,
+    select {
+      font: 600 13px system-ui;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: white;
+      padding: 10px;
+      cursor: pointer;
+    }
+    option {
+      color: #222;
+      background: white;
+    }
+    button:hover,
+    select:hover,
+    button.on {
+      background: #ffffff29;
+    }
+    aside {
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 12px 18px;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    footer {
+      position: fixed;
+      right: 7px;
+      bottom: 5px;
+      text-shadow: 0 1px 3px black;
+      font-size: 11px;
+    }
+    a {
+      color: white;
+    }
+    #stick,
+    .touch {
+      display: none;
+    }
+    @media (pointer: coarse) {
+      #stick {
+        display: grid;
+        place-items: center;
+        width: 112px;
+        height: 112px;
+        left: 26px;
+        bottom: 52px;
+        border-radius: 50%;
+        background: #0004;
+      }
+      i {
+        background: #fffa;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+      }
+      .touch {
+        display: block;
+      }
+      aside {
+        display: none;
+      }
+    }
+    @media (max-width: 680px) {
+      nav {
+        top: 86px;
+        left: 12px;
+        right: auto;
+      }
+      header {
+        top: 10px;
+        left: 12px;
+      }
+      aside {
+        white-space: normal;
+        width: 90%;
+      }
+    }
+  </style>
+  <header>
+    <small>Ohio State &nbsp; / &nbsp; Columbus</small
+    ><strong>North Campus</strong>
+  </header>
+  <nav>
+    <select aria-label="Jump to location" id="places"></select
+    ><button id="fly">Aerial</button><button id="zoom">Zoom</button
+    ><button id="help">?</button>
+  </nav>
+  <aside id="tips">
+    WASD to walk　·　Drag to look　·　Shift to run　·　Scroll to zoom　·　F for
+    aerial
+  </aside>
+  <div id="stick"><i></i></div>
+  <footer>
+    Exterior study ·
+    <a href="https://www.openstreetmap.org/copyright" target="_blank"
+      >© OpenStreetMap contributors</a
+    >
+    · Poly Haven
+  </footer>
+  <script type="module" src="/world.js"></script>
+</html>

@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.56.1",
+    "prettier": "^3.10.3",
+    "vite": "^6.4.6"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "map": "python3 mapdata.py > map.json"
+  }
+}
