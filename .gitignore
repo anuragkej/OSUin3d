@@ -9,3 +9,5 @@ campus.osm
 *.blend1
 decision.tsv
 evidence/
+.tools/
+.cursor/mcp.json

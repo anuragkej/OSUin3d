@@ -1,6 +1,7 @@
 """Traditions at Scott: public servery and dining wings, in local metres."""
 
 from math import cos, pi, sin
+from random import Random
 
 
 CHERRY = "#985848"
@@ -39,7 +40,7 @@ def checkpoint(s):
         s.box("glass", x - side*.78, 4, .64, .033, .96, .73)
         s.box("red", x - side*.78, 4, .94, .041, .97, .047)
     for x in (5.12, 6.12):
-        s.box("black", x, 4.34, .045, .63, .56, .08, solid=True)
+        s.box("black", x, 4.34, .062, .63, .56, .112, solid=True)
         s.box("steel", x, 4.34, .62, .19, .15, 1.1)
         s.box("black", x, 4.32, 1.39, .52, .14, .77)
         s.box("white", x, 4.244, 1.39, .46, .018, .70)
@@ -60,7 +61,7 @@ def stairs(s):
         s.box("oak", x, y-.01, h, 2.46, .28, .04)
         s.box("chrome", x, y-.15, h, 2.44, .022, .025)
     for dx in (-1.24, 1.24):
-        for i in range(0, 28, 3):
+        for i in range(0, 27, 3):
             y, z = 6.47 + i*.28, .159*(i+1)
             s.beam("chrome", (x+dx, y, z-.1), (x+dx, y, z+.97), .031)
         for z, r in ((1.12, .052), (.69, .02), (.39, .02)):
@@ -68,9 +69,9 @@ def stairs(s):
                    (x+dx, 13.55, z+4.02), r)
     s.box(CHARCOAL, x, 14.4, 2.59, 2.6, .5, 5.16, solid=True)
     s.box("walnut", -9.93, 7.83, 2.59, 3.31, 3, 5.16, solid=True)
-    s.box("black", -9.93, 6.32, 1.19, 1.94, .08, 2.36)
+    s.box("black", -9.93, 6.32, 1.20, 1.94, .08, 2.36)
     for dx in (-.436, .436):
-        s.box("steel", -9.93+dx, 6.27, 1.14, .86, .055, 2.26)
+        s.box("steel", -9.93+dx, 6.27, 1.16, .86, .055, 2.26)
     s.box("chrome", -8.69, 6.31, 1.17, .15, .065, .35)
     s.cyl("light", -8.69, 6.27, 1.21, .04, .025, axis="y")
     s.text("1", "white", -9.93, 6.30, 2.69, .32)
@@ -79,8 +80,28 @@ def stairs(s):
 
 def dishes(s, x, y, z):
     for i in range(6):
-        s.cyl("white", x, y, z+.012+.019*i, .15, .016)
+        s.cyl("white", x, y, z+.009+.019*i, .15, .018)
     s.cyl("tile", x, y, z+.111, .116, .013)
+
+
+def tray_cart(s, x):
+    for dx in (-.332, .332):
+        for y in (9.28, 9.82):
+            s.cyl("rubber", x+dx, y, .083, .08, .054, axis="x")
+            s.box("chrome", x+dx, y, .55, .041, .041, .9)
+    s.box("steel", x, 9.55, .448, .784, .66, .62, solid=True)
+    s.box("walnut", x, 9.214, .455, .716, .025, .526)
+    s.box("chrome", x, 9.55, .778, .806, .7, .052)
+    for j in range(11):
+        s.box("red", x, 9.411, .818+.021*j, .546, .35, .017)
+    for dx in (-.21, 0, .21):
+        u = x+dx
+        s.cyl("chrome", u, 9.738, .881, .08, .16)
+        s.cyl("black", u, 9.738, .961, .067, .006)
+        for j in range(5):
+            a = 2*pi*j/5
+            s.beam("chrome", (u, 9.738, .917),
+                   (u+.081*cos(a), 9.738+.081*sin(a), 1.107+.019*cos(j)), .012)
 
 
 def greens(s):
@@ -88,6 +109,9 @@ def greens(s):
     # edge of the crown and the serving rail both stay beyond the entry run.
     colors = (LETTUCE, TOMATO, CHEDDAR, "green", CREAM, "#7b4874",
               "#e57e2e", LETTUCE, "#abce73", TOMATO)
+    labels = ("ROMAINE", "TOMATO", "CORN", "KALE", "RICE", "CABBAGE",
+              "CARROT", "PEAS", "CUCUMBER", "PEPPER")
+    rng = Random(78)
     for i in range(-2, 3):
         a = i*.24
 
@@ -112,16 +136,22 @@ def greens(s):
             panel("chrome", u, .34, 1.33, .04, .04, .72)
             panel("steel", u, .05, 1.665, .032, .61, .034)
         panel("glass", 0, -.24, 1.535, 1.49, .016, .26)
-        panel("glass", 0, .05, 1.69, 1.48, .62, .017)
+        panel("glass", 0, .05, 1.69+dz, 1.48, .64, .017)
         panel("light", 0, .18, 1.642, 1.15, .043, .023)
         for j, u in enumerate((-.285, .285)):
-            color = colors[2*(i+2)+j]
+            index = 2*(i+2)+j
+            color = colors[index]
             panel("steel", u, 0, 1.014, .518, .61, .066)
             panel(color, u, 0, 1.048, .468, .56, .021)
-            for k in range(9):
-                px, py = point(u + .143*(k%3-1) + .022*sin(k+i), .16*(k//3-1))
-                s.cyl(color if k%4 else colors[(i+j+5)%10], px, py,
-                      1.067, .057+.015*cos(k), .052+.022*sin(i+k))
+            panel("slate", u, -.525, 1.045, .27, .031, .134)
+            s.text(labels[index], "white", *point(u, -.545), 1.046, .045, a=a)
+            for k in range(42):
+                px, py = point(u + .067*(k%7-3) + rng.uniform(-.012,.012),
+                               .085*(k//7-2.5) + rng.uniform(-.018,.018))
+                r=rng.uniform(.023,.045)
+                leafy=index in (0,3,5,9)
+                s.oval(color if k%7 else colors[(index+1)%10],px,py,1.068+rng.random()*.032,
+                       r*1.52 if leafy else r, r*.84, .013 if leafy else r*.78, rng.random()*pi)
             s.beam("chrome", (*point(u, -.10), 1.08), (*point(u+.08, -.43), 1.19), .013)
         if abs(i) == 2:
             dishes(s, *point(0, -.47), .986)
@@ -136,12 +166,14 @@ def greens(s):
         x, y = 2.415*sin(a), 12.12-2.415*cos(a)
         s.box("oak", x, y, 3.66, .085, .105, .98, a=a)
         if i % 8 == 0:
-            s.beam("steel", (x, y, 4.2), (x, y, 5.18), .027)
+            s.beam("steel", (x, y, 4.2), (x, y, 5.17), .027)
     s.box("red", 0, 9.64, 3.65, 4.47, .24, .86)
     s.text("GREENS & GRAINS", "light", 0, 9.50, 3.65, .39)
     for x in (-1.65, 0, 1.65):
         s.beam("chrome", (x, 10.71, 2.98), (x, 10.71, 2.63), .022)
         s.cyl("light", x, 10.71, 2.61, .27, .065)
+    for x in (-4.03, 4.03):
+        tray_cart(s, x)
 
 
 def counter(s, x, y, w, finish):
@@ -202,14 +234,43 @@ def burger(s, x, y, z):
         z += h-.001
 
 
+def specialty(s, x, y, food):
+    if food == "carvery":
+        s.box("oak", x, y, 1.09, .558, .58, .063)
+        s.cyl(COCOA, x-.067, y+.052, 1.247, .131, .341, axis="x")
+        s.cyl("#ce8267", x+.105, y+.052, 1.247, .112, .01, axis="x")
+        for j in range(5):
+            s.cyl("#ce8267", x+.169, y-.15+.044*j, 1.132+.01*j, .092, .015)
+        s.box("chrome", x-.109, y-.19, 1.132, .214, .057, .009)
+        s.box("black", x+.05, y-.19, 1.136, .117, .031, .022)
+    elif food == "waffles":
+        for dy in (-.128, .128):
+            for j in range(4):
+                s.cyl(CRUST, x, y+dy, 1.08+j*.031, .123, .03)
+            for j in range(-2, 3):
+                s.box("gold", x+.032*j, y+dy, 1.19, .009, .207, .015)
+                s.box("gold", x, y+dy+.032*j, 1.191, .206, .009, .015)
+    elif food == "yogurt":
+        for j in range(9):
+            u, v = x+.178*(j%3-1), y+.178*(j//3-1)
+            s.cyl("white", u, v, 1.12, .071, .113)
+            s.cyl("#f9a9aa", u, v, 1.176, .062, .014)
+            s.cyl(TOMATO, u+.023, v, 1.193, .018, .024)
+    elif food == "fries":
+        s.box(CRUST, x, y, 1.082, .56, .56, .039)
+        for j in range(24):
+            s.box("gold" if j%3 else CHEDDAR, x+.173*cos(j), y+.19*sin(j*4),
+                  1.111+.017*(j%4), .204, .036, .044, a=j*.96)
+
+
 def kitchen(s, x, y, name, finish, foods):
     counter(s, x, y, 6.24, finish)
     for dx in (-2.2, 0, 2.2):
         s.cyl("chrome", x+dx, y+.35, 1.315, .027, .68)
         s.box("chrome", x+dx, y+.055, 1.63, .044, .63, .044)
-    s.box("glass", x, y-.25, 1.514, 4.47, .02, .25)
-    s.box("glass", x, y+.06, 1.667, 4.48, .66, .033)
-    s.box("light", x, y-.11, 1.61, 4.22, .055, .028)
+    s.box("glass", x, y-.26, 1.524, 4.47, .02, .262)
+    s.box("glass", x, y+.06, 1.667, 4.48, .68, .033)
+    s.box("light", x, y-.11, 1.64, 4.22, .055, .028)
     dishes(s, x-2.69, y-.23, .98)
     dishes(s, x+2.69, y-.23, .98)
     for i, food in enumerate(foods):
@@ -228,13 +289,18 @@ def kitchen(s, x, y, name, finish, foods):
             s.cyl("chrome", u, y, 1.144, .24, .164)
             s.cyl(TOMATO if i == 0 else CREAM, u, y, 1.222, .218, .018)
             s.beam("chrome", (u+.04, y, 1.20), (u+.14, y-.32, 1.39), .015)
+        elif food in ("fries", "carvery", "yogurt", "waffles"):
+            specialty(s, u, y, food)
         else:
             s.box(food, u, y, 1.074, .56, .56, .033)
             for j in range(5):
                 s.box(food, u+.213*sin(4*j), y+.161*cos(4*j), 1.1, .143, .087,
                       .045+.019*sin(j+i), a=.4*j)
         s.box("slate", u, y-.47, 1.043, .211, .032, .128)
-        s.box("white", u, y-.49, 1.057, .153, .012, .017)
+        if food.startswith("#") or food == "green":
+            s.box("white", u, y-.49, 1.057, .153, .012, .017)
+        else:
+            s.text(food.upper(), "white", u, y-.492, 1.048, .035)
 
     # Open pass: suspended hood and menu, with ovens and a lit worktop
     # behind the line instead of a backdrop wall.
@@ -271,17 +337,17 @@ def kitchen(s, x, y, name, finish, foods):
 
 def service(s):
     kitchen(s, 9.25, 10.34, "ENDLESS BREAKFAST", CHERRY,
-            (CHEDDAR, CRUST, COCOA, "toast", CHEDDAR, CREAM))
+            (CHEDDAR, "waffles", COCOA, "toast", CHEDDAR, CREAM))
     kitchen(s, -9.25, 18, "BUFFET", CHERRY,
-            (CREAM, LETTUCE, COCOA, CRUST, CHEDDAR, TOMATO))
+            (CREAM, LETTUCE, "carvery", CRUST, CHEDDAR, TOMATO))
     kitchen(s, 9.25, 18, "FRUIT + SALADS", "green",
-            (TOMATO, CHEDDAR, LETTUCE, "green", CREAM, "#7b4874"))
+            (TOMATO, CHEDDAR, LETTUCE, "green", "yogurt", "#7b4874"))
     kitchen(s, -9.25, 24.3, "SOUP + GRILLED CHEESE", "red",
             ("soup", "soup", "toast", "toast", "soup", "toast"))
     kitchen(s, 9.25, 24.3, "SOLUTIONS", "green",
             (LETTUCE, COCOA, "green", CHEDDAR, TOMATO, CREAM))
     kitchen(s, 0, 27.96, "LOCAL GRILL", "red",
-            (CRUST, "burger", CHEDDAR, COCOA, "burger", LETTUCE))
+            ("fries", "burger", CHEDDAR, COCOA, "burger", LETTUCE))
 
     s.box("walnut", -9.25, 30.94, 1.65, 6.21, 1.12, 3.28, solid=True)
     s.box("black", -9.25, 30.36, 1.48, 5.62, .09, 1.13)
@@ -290,10 +356,12 @@ def service(s):
     for k in range(26):
         s.cyl("chrome", -11.9+k*.212, 30.01, 1, .05, .58, axis="y")
     counter(s, 9.25, 30.71, 6.32, "walnut")
+    s.box("walnut", 9.25, 31.67, 2.77, 6.25, .34, .78)
+    s.text("BEVERAGES", "light", 9.25, 31.48, 2.79, .363)
     for x in (7.37, 9.25, 11.13):
         s.box("steel", x, 30.87, 1.595, 1.45, .74, 1.24)
         s.box("black", x, 30.45, 1.654, 1.32, .14, .98)
-        s.box("chrome", x, 30.31, 1.153, 1.32, .37, .065)
+        s.box("chrome", x, 30.31, 1.153, 1.36, .37, .065)
         for j, mat in enumerate(("red", "green", "gold", "denim", "white")):
             u = x+(j-2)*.24
             s.box(mat, u, 30.35, 1.93, .207, .099, .282)
@@ -321,8 +389,15 @@ def seating(s):
     for side in (-1, 1):
         # Side banquettes, square two-tops and long tables near glazing.
         x = side*21.43
+        s.box("walnut", side*23.77, 16, .663, .138, 30.88, 1.31, solid=True)
+        s.box("oak", side*23.705, 16, 1.345, .202, 30.92, .08)
         for i in range(8):
             y = 3 + 3.64*i
+            s.box(CHARCOAL, side*23.77, y, 2.65, .143, 3.45, 2.36)
+            for j in range(-4, 5):
+                s.box(CHERRY if j%3 else "walnut", side*23.675, y+j*.378, 2.64,
+                      .092, .357, 2.3-.31*cos(i+j))
+            s.box("light", side*23.61, y, 2.64, .068, .091, 1.53)
             table(s, x, y, 2.69)
             for d in (-1, 1):
                 s.box("walnut", x, y+d*.825, .214, 2.76, .568, .412, solid=True)
@@ -340,10 +415,14 @@ def seating(s):
                 s.box("oak", x, y+d*.707, .464, .475, .454, .053, solid=True)
                 s.box("red" if i%2 else "walnut", x, y+d*.913, .708, .46, .055, .463)
                 for dx in (-.19, .19):
-                    s.beam("steel", (x+dx, y+d*.475, .018), (x+dx, y+d*.901, .662), .023)
-                    s.beam("steel", (x+dx, y+d*.936, .018), (x+dx, y+d*.542, .452), .023)
+                    s.beam("steel", (x+dx, y+d*.475, .024), (x+dx, y+d*.901, .662), .023)
+                    s.beam("steel", (x+dx, y+d*.936, .024), (x+dx, y+d*.542, .452), .023)
             if i%3 == 1:
                 tray(s, x, y, .78)
+            else:
+                s.box("chrome", x+side*.33, y, .879, .153, .172, .205)
+                s.box("black", x+side*.33, y, .985, .097, .028, .012)
+                s.box("white", x+side*.33, y, 1.027, .089, .01, .082)
         for y in (6.4, 15.6, 24.8):
             x = side*13.84
             s.box("concrete", x, y, 2.596, .6, .6, 5.18, solid=True)

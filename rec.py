@@ -318,7 +318,7 @@ def build(s):
     _rig(s, 6.4, 4.1)
 
     for side in (-1, 1):
-        s.box('rubber', side*14.5, 9.2, .009, 9.8, 15, .016)
+        s.box('felt', side*14.5, 9.2, .009, 9.8, 15, .016)
         s.box('red', side*9.68, 9.2, .019, .065, 14.94, .004)
         for i in range(4):
             _elliptical(s, side*(13.5+i*1.54), 3.8)
@@ -335,7 +335,7 @@ def build(s):
         _rack(s, x, 13.74)
     for x in (-16.39, -11.12):
         _cables(s, x, 13.7)
-    s.box('rubber', -4.85, 20.27, .009, 28.5, 5.96, .016)
+    s.box('felt', -4.85, 20.27, .009, 28.5, 5.96, .016)
     for x in (-16.6, -10.34, -4.08, 2.18, 8.44):
         _cables(s, x, 21.21)
         _bench(s, x, 18.96)

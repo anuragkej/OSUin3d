@@ -97,6 +97,12 @@ def _coolers(s):
     b("stone", 0, 12.33, .966, 6.421, .699, .076)
     s.text("CURL  MARKET", "white", 0, 12.003, 3.35, .48, a=pi)
     s.text("NAPKINS   /   UTENSILS   /   SAUCES", CREAM, 0, 12.004, 2.46, .18, a=pi)
+    for i, label in enumerate(("LANDFILL", "RECYCLE", "COMPOST", "COMPOST", "RECYCLE", "LANDFILL")):
+        xx = (i - 2.5) * 1.041
+        b("steel", xx, 12.648, .484, .987, .031, .834)
+        b("black", xx, 12.669, .652, .732, .014, .273)
+        b(("slate", "denim", "green")[min(i, 5 - i)], xx, 12.669, .324, .737, .017, .191)
+        s.text(label, "white", xx, 12.689, .324, .114, a=pi)
     for x in (-2.43, -.9, .9, 2.43):
         b("steel", x, 12.32, 1.143, .34, .238, .277)
         b("black", x, 12.444, 1.166, .205, .009, .072)
@@ -122,10 +128,10 @@ def _pickup(s, x, section, orders):
     s.text(section, "white", x, y - .48, .406, .372)
     b("slate", x, y + .407, 1.27, 3.59, .048, 1.101)
     for dx in (-1.785, -.595, .595, 1.785):
-        b("steel", x + dx, y, 1.264, .052, .86, 1.107)
+        b("steel", x + dx, y, 1.267, .052, .86, 1.101)
     for z in (.742, 1.283, 1.841):
         b("oak", x, y, z, 3.672, .91, .063)
-        b("light", x, y - .438, z - .038, 3.564, .022, .012)
+        b("light", x, y - .46, z - .016, 3.564, .022, .012)
     for j, order in enumerate(orders):
         xx = x + ((j % 9) // 3 - 1) * 1.19 + (j % 3 - 1) * .331
         yy = y - .192 + .041 * (j % 4)
@@ -138,7 +144,7 @@ def _pickup(s, x, section, orders):
         b("white", xx, yy - .093, z + h - .061, .105, .006, .154)
         s.text(str(order), CHARCOAL, xx, yy - .1, z + h - .047, .044)
     for dx in (-1.47, 1.47):
-        s.cyl("steel", x + dx, y, 3.18, .021, 2.61)
+        s.cyl("steel", x + dx, y, 3.231, .021, 2.728)
     b(CHARCOAL, x, y, 2.66, 3.671, .167, .586)
     b("red", x - 1.51, y - .096, 2.66, .609, .022, .55)
     s.text(section, "white", x - 1.51, y - .116, 2.66, .392)
@@ -232,7 +238,7 @@ def _cold_bar(s, x, sushi):
     _counter(s, x, y, 5.61, color)
     b("walnut", x, y + .57, 1.331, 5.516, .091, .597)
     for dx in (-2.376, 2.376):
-        s.cyl("steel", x + dx, y + .57, 3.061, .023, 2.858)
+        s.cyl("steel", x + dx, y + .57, 3.111, .023, 2.966)
     b(color, x, y + .57, 2.859, 5.609, .241, .596)
     for side in (-1, 1):
         s.text(name, "light", x, y + .57 + side * .134, 2.86, .363, a=pi if side > 0 else 0)
@@ -264,8 +270,8 @@ def _lunch(s, x, y):
     b("white", x, y, .829, .507, .324, .006)
     b(KRAFT, x - .072, y, .857, .296, .127, .05)
     b(LEAF, x - .072, y, .89, .301, .139, .021)
-    for dx in (-.097, 0, .097):
-        s.cyl(PAPRIKA, x - .072 + dx, y, .908, .052, .017)
+    for dx in (-.099, 0, .099):
+        s.cyl(PAPRIKA, x - .072 + dx, y, .908, .049, .017)
     s.cyl("gold", x - .072, y, .945, .06, .281, axis="x")
     s.cyl("white", x + .168, y, .927, .056, .19)
     s.cyl("red", x + .168, y, .951, .057, .062)

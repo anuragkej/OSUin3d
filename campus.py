@@ -2,13 +2,14 @@
 import json
 import sys
 from importlib import import_module
-from math import pi
+from math import cos, pi, sin
 from pathlib import Path
 
 import bpy
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from geometry import Room, ROOT
+from geometry import Room, ROOT, bake_contact
 
 VENUES = [
     dict(id='scott', name='Traditions at Scott', osm='Scott House',
@@ -25,11 +26,23 @@ def facade(s):
     w,d,h = spec['width'],spec['depth'],spec['height']
     rec = spec['id']=='rec'
     curl = spec['id']=='curl'
-    s.box('tile',0,d/2,-.055,w,d,.11)
-    s.box('plaster',0,d/2,h+.15,w+.4,d+.4,.3)
+    for x in range(-w,w):
+        for y in range(2*d):
+            u, v = x/2, y/2
+            s.append('tile', [(u,v,0),(u+.5,v,0),(u+.5,v+.5,0),(u,v+.5,0)], [(0,1,2,3)])
+    s.box('ceiling',0,d/2,h+.15,w+.4,d+.4,.3)
+    for i in range(-w//2+1,w//2,2):
+        s.box('chrome',i,d/2,h-.018,.022,d,.028)
+    for i in range(1,d):
+        s.box('chrome',0,i,h-.022,w,.022,.025)
     s.box('plaster',0,d,h/2,w,.3,h,solid=True)
     s.box('brick',0,d+.19,h/2,w+.3,.16,h)
-    s.box('stone',0,-3,.008,11,6,.075)
+    s.box('stone',0,-5,-.055,w+2,10,.1)
+    for x in range(-w//2,w//2+1,2):
+        s.box('slate',x,-5,-.004,.011,10,.004)
+    for y in range(1,10):
+        s.box('slate',0,-y,-.003,w+2,.012,.004)
+    s.box('felt',0,1.15,.009,3.85,2.23,.015)
     s.box('steel',0,-.1,.057,3,.4,.045)
     s.box('glass',0,0,(h+2.75)/2,3,.035,h-2.75)
     s.box('steel',0,0,2.77,3.3,.34,.18)
@@ -58,24 +71,51 @@ def facade(s):
                 s.box('steel',side*w/2,d/2,z,.29,d,.09)
         for i in range(3):
             s.box('steel',side*(1.5+i*.1),-.12,1.39,.064,.25,2.78,solid=True)
-        s.box('steel',side*4.45,-2.8,1.8,.165,.165,3.6,solid=True)
-        s.box('stone',side*4.45,-2.8,.21,.36,.36,.42)
-        s.beam('chrome',(side*4.3,-3,3.73),(side*4.3,-.18,4.6),.028)
-        for i in range(4):
-            s.cyl('steel',side*(2.7+i*.97),-4.56,.445,.083,.89,solid=True)
-            s.cyl('chrome',side*(2.7+i*.97),-4.56,.78,.085,.07)
-    s.box('steel',0,-1.62,3.54,10.8,3.4,.23)
-    s.box('walnut',0,-1.65,3.4,10.55,3.12,.08)
-    for i in range(-5,6):
-        s.cyl('light',i*.9,-2,3.35,.078,.036)
-    s.box('red',0,-3.34,3.48,10.86,.066,.074)
-    s.box('steel',0,-3.30,3.96,10.84,.19,.76)
-    s.text(spec['name'].upper(),'light',0,-3.402,3.96,.485 if rec else .54)
+        if not rec:
+            s.box('steel',side*4.45,-2.8,1.8,.165,.165,3.6,solid=True)
+            s.box('stone',side*4.45,-2.8,.21,.36,.36,.42)
+            s.beam('chrome',(side*4.3,-3,3.73),(side*4.3,-.18,4.6),.028)
+        for i in range(3):
+            x=side*(6.5+i*3.5)
+            if rec:
+                s.box('stone',x,-7,.08,2.4,2.4,.17,solid=True)
+                s.box('walnut',x,-7,.175,2.07,2.07,.04)
+                for n in range(49):
+                    u=x+.298*(n%7-3)
+                    v=-7+.298*(n//7-3)
+                    s.oval(['#546431','#788449','#49552b'][n%3],u,v,.21,.21,.18,.15+.07*sin(n*4))
+            elif curl:
+                s.cyl('steel',x,-5,.38,.066,.76,solid=True)
+                s.cyl('stone',x,-5,.803,.53,.064)
+                for sign in [-1,1]:
+                    s.box('red',x+sign*.84,-5,.44,.42,.46,.06,solid=True)
+                    s.box('red',x+sign*1.05,-5,.67,.04,.46,.48)
+                    for k in [-1,1]:
+                        s.box('steel',x+sign*.84,-5+k*.18,.21,.38,.025,.42)
+            else:
+                s.cyl('steel',side*(2.7+i*.97),-4.56,.445,.083,.89,solid=True)
+                s.cyl('chrome',side*(2.7+i*.97),-4.56,.78,.085,.07)
+    if not rec:
+        s.box('steel',0,-1.62,3.54,10.8,3.4,.23)
+        s.box('oak',0,-1.65,3.4,10.55,3.12,.08)
+        for i in range(-5,6):
+            s.cyl('light',i*.9,-2,3.35,.078,.036)
+        s.box('red',0,-3.34,3.48,10.86,.066,.074)
+        s.box('steel',0,-3.30,3.96,10.84,.19,.76)
+        s.text(spec['name'].upper(),'light',0,-3.402,3.96,.54)
     s.text('EXIT','red',0,.21,2.8,.23,pi)
     if rec:
-        s.box('steel',0,0,11.45,w,.26,1.28)
-        s.text('N O R T H    R E C R E A T I O N    C E N T E R','white',0,-.15,11.45,.84)
-        s.box('brick',w/2-1.2,d-2,8,3.4,5.5,16)
+        s.box('curtain',0,-1,9.14,w,.086,10.34)
+        for i in range(10):
+            z=3.97+i*1.15
+            s.box('steel',0,-.55,z,w,1.1,.065)
+            s.box('chrome',0,-1.24,z,w+.17,.42,.049)
+        for i in range(-10,11):
+            s.box('steel',2*i,-1.06,9.14,.045,.07,10.34)
+        for x in [-19.7,-12,-4,4,12,19.7]:
+            s.cyl('stone',x,-.84,1.99,.19,3.98,solid=True)
+        s.text('N O R T H    R E C R E A T I O N    C E N T E R','white',9.3,-1.13,5.68,.62)
+        s.box('brick',w/2-1.2,d-2,8.7,3.4,5.5,17.4)
         for i in range(-9,10):
             s.box('steel',2*i,d/2,h-.32,.1,d,.54)
     else:
@@ -100,6 +140,14 @@ def scott_upper(s,w,d,h):
     base=h+3.9
     s.box('brick',0,10.8,base+7.8,w,19,15.6)
     s.box('stone',0,d/2,base,w+.75,d+.75,.32)
+    for x in (-21,-7,7,21):
+        s.box('brick',x,2,base+8.38,4.9,2.1,16.76)
+        for u in (-2.27,2.27):
+            s.box('brick',x+u,1,base+8.5,.48,.68,17)
+        s.box('stone',x,2,base+16.78,5.2,2.4,.14)
+    for x in range(-23,24):
+        s.box('stone',x,1.3,base+15.96,.24,.26,.74)
+    s.box('stone',0,1.3,base+16.35,w,.42,.15)
     for side in [-1,1]:
         y=10.8+9.5*side
         for i in range(-7,8):
@@ -136,8 +184,45 @@ def doors(s):
         s.finish(f'door_{side}')
 
 
+def pickup(s):
+    spec = s.spec
+    if spec['id']=='scott':
+        # Raised ledge at the salad counter, below the sneeze guard.
+        pos=(0,9.53,1.03)
+        s.box('oak',0,9.53,.976,.63,.43,.078)
+        s.finish('shelf')
+        for j in range(12):
+            s.cyl('white',0,0,.006+j*.007,.063+.005*j,.009)
+        for j in range(36):
+            a=j*2.4
+            r=.014*(j**.5)
+            s.oval(['#79972c','#95bd47','#446720','#b63a19','#e7c957'][j%5],
+                   r*sin(a),r*cos(a),.103-r*.26,.027,.014,.01,a)
+        s.beam('oak',(.04,0,.066),(.14,.008,.215),.006)
+    elif spec['id']=='curl':
+        pos=(-3.367,5.91,1.321)
+        s.box('#b28c64',0,0,.147,.253,.179,.294)
+        s.box('#926538',0,0,.307,.255,.102,.03)
+        s.box('red',0,-.091,.167,.253,.006,.054)
+        s.box('white',0,-.096,.244,.12,.006,.135)
+        s.text('143','black',0,-.102,.259,.047)
+        s.text('CURL','black',0,-.102,.214,.019)
+        for i in range(15):
+            s.box('black',(i-7)*.006,-.102,.194,.002+i%3*.001,.002,.014)
+    else:
+        pos=(-3.17,4.52,.861)
+        s.box('red',0,0,0,.095,.003,.062)
+        s.box('white',0,-.002,.012,.095,.001,.028)
+        s.text('REC SPORTS','black',0,-.003,.012,.012)
+        for i in range(19):
+            s.box('white',.003*(i-9),-.002,-.015,.001+i%2*.001,.001,.017)
+    item=s.finish('pickup')
+    item.location += item.rotation_euler.to_matrix() @ Vector(pos)
+    spec['pickup']=pos
+
+
 def build():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=True)
     bpy.context.preferences.filepaths.save_version=0
     scene=bpy.context.scene
     scene.unit_settings.system='METRIC'
@@ -145,10 +230,12 @@ def build():
     for entry in entries:
         s=Room(entry)
         facade(s)
-        s.finish('shell')
+        shell=s.finish('shell')
         doors(s)
         import_module(entry['id']).build(s)
-        s.finish('interior')
+        interior=s.finish('interior')
+        bake_contact((shell,interior))
+        pickup(s)
         entry['solids']=s.solids
     bpy.ops.object.light_add(type='SUN', location=(8,15,45))
     sun=bpy.context.object
@@ -159,8 +246,9 @@ def build():
     bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'NorthCampus.blend'),compress=True)
     bpy.ops.export_scene.gltf(filepath=str(ROOT/'public/campus.glb'),export_format='GLB',
-                              export_animations=False,export_lights=False,export_yup=True)
-    (ROOT/'public/venues.json').write_text(json.dumps(entries,indent=1)+'\n')
+                              export_vertex_color='ACTIVE',export_animations=False,
+                              export_lights=False,export_yup=True)
+    (ROOT/'venues.json').write_text(json.dumps(entries,indent=1)+'\n')
 
 
 if __name__=='__main__':

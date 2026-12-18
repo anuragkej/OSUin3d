@@ -5,6 +5,7 @@ from pathlib import Path
 
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parent
 COLORS = dict(brick='dbab98', concrete='c9c6bf', stone='eee6d6', plaster='eeeae1',
@@ -12,10 +13,49 @@ COLORS = dict(brick='dbab98', concrete='c9c6bf', stone='eee6d6', plaster='eeeae1
               steel='44494e', chrome='bec3ca', black='141619', rubber='303135',
               white='faf9f5', red='bb142c', glass='9ccdda', light='fff5df',
               slate='41454c', gold='e9ab58', denim='415674', green='53865b',
-              window='364958', felt='31363a')
+              window='364958', curtain='6086a0', ceiling='dfdad3', felt='31363a')
 TEXTURES = dict(brick=('brick.jpg', 2.9), concrete=('concrete.jpg', 4),
                 stone=('concrete.jpg', 2), tile=('tile.jpg', 3),
-                oak=('oak.jpg', 1.7), walnut=('oak.jpg', 1.7))
+                oak=('ash.jpg', 1.7), walnut=('oak.jpg', 1.7),
+                plaster=('plaster.jpg', 3.5), ceiling=('ceiling.jpg', 2),
+                felt=('mat.jpg', 2.4))
+
+
+def bake_contact(objects):
+    """Bake short-range visibility in room coordinates. Leave moving doors out."""
+    points, faces = [], []
+    for obj in objects:
+        mesh = obj.data
+        offset = len(points)
+        points.extend(v.co.copy() for v in mesh.vertices)
+        faces.extend([offset+i for i in f.vertices] for f in mesh.polygons
+                     if mesh.materials[f.material_index].name not in ('glass','curtain'))
+    tree = BVHTree.FromPolygons(points, faces)
+    for obj in objects:
+        mesh = obj.data
+        colors = mesh.color_attributes.new(name='Contact', type='BYTE_COLOR', domain='CORNER')
+        mesh.color_attributes.active_color = colors
+        for face in mesh.polygons:
+            normal = face.normal
+            center = face.center
+            name = mesh.materials[face.material_index].name
+            lit = name in ('glass','curtain','light') or len(face.vertices)==3
+            u = normal.orthogonal().normalized()
+            v = normal.cross(u)
+            directions = [(normal*.48 + u*cos(i*pi/5) + v*sin(i*pi/5)).normalized()
+                          for i in range(10)] if not lit else []
+            for j in face.loop_indices:
+                value = 1.
+                if not lit:
+                    p = mesh.vertices[mesh.loops[j].vertex_index].co
+                    start = p.lerp(center,.023)+normal*.003
+                    occlusion = 0.
+                    for ray in directions:
+                        distance = tree.ray_cast(start, ray, 1.35)[3]
+                        if distance is not None:
+                            occlusion += 1/(1+distance*3)
+                    value=max(.16,1-occlusion*.103)
+                colors.data[j].color=(value,value,value,1)
 
 
 @lru_cache(None)
@@ -32,8 +72,8 @@ def material(name):
         glass=.12, window=.18, chrome=.22, tile=.32, steel=.39).get(name, .65)
     if name in ('steel', 'chrome', 'window'):
         bs.inputs['Metallic'].default_value = .68
-    if name == 'glass':
-        bs.inputs['Alpha'].default_value = .20
+    if name in ('glass','curtain'):
+        bs.inputs['Alpha'].default_value = .09 if name=='glass' else .42
         m.surface_render_method = 'BLENDED'
     if name == 'light':
         bs.inputs['Emission Color'].default_value = color
@@ -84,6 +124,28 @@ class Room:
         sides = [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
         self.append(material, points, [*sides, range(n-1,-1,-1), range(n,2*n)])
 
+    def oval(self, name, x,y,z, rx,ry,rz, angle=0):
+        n = 9
+        points = [(x,y,z-rz)]
+        faces = []
+        for k in range(1,5):
+            lat = pi*(k/5-.5)
+            for j in range(n):
+                a = j*2*pi/n
+                u,v = rx*cos(lat)*cos(a),ry*cos(lat)*sin(a)
+                points.append((x+u*cos(angle)-v*sin(angle),
+                               y+v*cos(angle)+u*sin(angle), z+rz*sin(lat)))
+                i = 1+(k-1)*n+j
+                b = 1+(k-1)*n+(j+1)%n
+                if k==1:
+                    faces.append((0,b,i))
+                else:
+                    faces.append((i-n,b-n,b,i))
+                if k==4:
+                    faces.append((i,b,4*n+1))
+        points.append((x,y,z+rz))
+        self.append(name,points,faces)
+
     def cyl(self, material, x, y, z, radius, height, axis='z', solid=False):
         half = Vector({'x':(1,0,0),'y':(0,1,0),'z':(0,0,1)}[axis])*(height/2)
         p = Vector((x,y,z))
@@ -131,7 +193,7 @@ class Room:
                 uv.data[index].uv = (v[i]/scale,v[j]/scale)
         obj = bpy.data.objects.new(name,mesh)
         self.collection.objects.link(obj)
-        obj.location = (self.spec['x'],self.spec['y'],0)
+        obj.location = (self.spec['x'],self.spec['y'],.065)
         obj.rotation_euler.z = self.spec['angle']
         self.vertices, self.faces, self.indices, self.slots = [], [], [], {}
         return obj
