@@ -1,6 +1,8 @@
 {
   "type": "module",
   "dependencies": {
+    "n8ao": "^2.1.2",
+    "postprocessing": "^6.38.0",
     "three": "^0.180.0"
   },
   "devDependencies": {
