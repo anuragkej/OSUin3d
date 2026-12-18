@@ -1,5 +1,18 @@
 import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { N8AOPostPass } from "n8ao";
+import {
+  BloomEffect,
+  EffectComposer,
+  EffectPass,
+  RenderPass,
+  SMAAEffect,
+  ToneMappingEffect,
+  ToneMappingMode,
+} from "postprocessing";
 import data from "./map.json";
+import venues from "./venues.json";
+import { local, physics } from "./physics.js";
 import skyURL from "./clouds.jpg";
 import normals from "./brick-normal.jpg";
 import { gardens, landscape } from "./landscape.js";
@@ -8,6 +21,7 @@ import grassURL from "./node_modules/@dgreenheck/ez-tree/src/app/public/grass.jp
 import concreteURL from "./concrete.jpg";
 import { controls } from "./controls.js";
 
+const game = physics(data, venues);
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(68, 1, 0.07, 1100);
 const mobile = matchMedia("(pointer:coarse)").matches;
@@ -16,6 +30,8 @@ const renderer = new T.WebGLRenderer({
   powerPreference: "high-performance",
 });
 document.body.append(renderer.domElement);
+renderer.domElement.tabIndex = 0;
+scene.add(camera);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
@@ -33,6 +49,8 @@ function texture(url, size) {
 const sky = texture(skyURL, 1);
 sky.mapping = T.EquirectangularReflectionMapping;
 scene.background = sky;
+scene.environment = sky;
+scene.environmentIntensity = 0.44;
 scene.fog = new T.FogExp2(0xd7e2e8, 0.0036);
 const sun = new T.DirectionalLight(0xffe3ba, 3.9);
 sun.castShadow = true;
@@ -312,15 +330,12 @@ function tower() {
   box(trim, 4.23, 106.68, 16.5, 6.95, 6.95, 0.35, 0.124);
 }
 for (const [name, floors, type, p] of data.buildings) {
-  const isClock = name.includes("Davis Tower"),
-    rec = name === "North Recreation Center",
-    scott = name === "Scott House";
+  if (venues.some((v) => v.osm === name)) continue;
+  const isClock = name.includes("Davis Tower");
   const modern = type === "dormitory" && floors >= 6 && floors < 10;
   const h = isClock
     ? 22.86
-    : rec
-      ? 15
-      : floors * (type === "university" ? 4.05 : 3.22) + 1.1;
+    : floors * (type === "university" ? 4.05 : 3.22) + 1.1;
   const mat = type === "parking" ? stone : masonry[Math.floor(random() * 3)];
   flat(roof, p, h);
   if (isClock) tower();
@@ -345,7 +360,7 @@ for (const [name, floors, type, p] of data.buildings) {
     if (isClock || !name || len < 2.6) continue;
     detail(stone, len / 2, 0, 0.35, len, 0.3, 0.7);
     const floor = (h - 0.65) / floors,
-      n = Math.max(1, Math.round(len / (rec ? 2.15 : 3.48))),
+      n = Math.max(1, Math.round(len / 3.48)),
       bay = len / n;
     detail(trim, len / 2, 0, floor + 0.2, len, 0.46, 0.29);
     if (len > 24) {
@@ -358,7 +373,6 @@ for (const [name, floors, type, p] of data.buildings) {
       detail(trim, len / 2, 0, h - 0.84, len, 0.48, 0.18);
       detail(mat, len / 2, 0.11, h - 0.48, len, 0.53, 0.52);
       detail(trim, len / 2, 0.14, h + 0.12, len + 0.12, 0.88, 0.13);
-      if (scott) detail(trim, len / 2, 0.14, 2 * floor + 0.18, len, 0.57, 0.28);
     }
     for (let j = 0; j < n; j++) {
       const u = bay * (j + 0.5);
@@ -369,7 +383,7 @@ for (const [name, floors, type, p] of data.buildings) {
         detail(trim, pier, 0.15, h - 0.92, 0.67, 0.76, 0.22);
       }
       for (let k = 0; k < floors; k++) {
-        const lobby = rec || k === 0 || (scott && k === 1);
+        const lobby = k === 0;
         const w = bay * (lobby ? 0.9 : floors > 9 ? 0.8 : 0.57),
           b = floor * (lobby ? 0.88 : 0.57),
           z = (k + 0.54) * floor;
@@ -443,7 +457,7 @@ for (const [mat, v] of surfaces) {
   g.computeVertexNormals();
   mesh(g, mat, mat !== road && mat !== paved && mat !== plaza);
 }
-const updateTrees = landscape(scene, data.trees, texture, random, mobile);
+const updateTrees = landscape(scene, game.trees, texture, random, mobile);
 gardens(scene, box, stone, random);
 const shadow = new T.MeshBasicMaterial({
   transparent: true,
@@ -457,9 +471,9 @@ const shadow = new T.MeshBasicMaterial({
   }),
 });
 const plane = new T.PlaneGeometry();
-const ao = new T.InstancedMesh(plane, shadow, data.trees.length);
+const ao = new T.InstancedMesh(plane, shadow, game.trees.length);
 scene.add(ao);
-data.trees.forEach(([x, y], i) => {
+game.trees.forEach(([x, y], i) => {
   const size = 7 + random() * 7;
   dummy.position.set(x, 0.046, -y);
   dummy.rotation.set(-Math.PI / 2, 0, 0);
@@ -468,9 +482,7 @@ data.trees.forEach(([x, y], i) => {
   ao.setMatrixAt(i, dummy.matrix);
 });
 const wood = matte(0x995d36);
-for (let i = 0; i < 7; i++) {
-  const y = 7 + i * 14,
-    x = 23 - y * 0.135;
+for (const { x, y } of game.benches) {
   for (const [top, bottom, h, z] of [
     [0.059, 0.101, 4.91, 2.46],
     [0.14, 0.22, 0.54, 0.27],
@@ -541,15 +553,153 @@ for (const [mat, ms] of batches) {
     scene.add(group);
   }
 }
-const move = controls(camera, renderer.domElement, data.buildings);
+const lights = Array.from({ length: 4 }, () => {
+  const light = new T.SpotLight(0xffe5c3, 0, 19, 1.29, 0.78, 2);
+  scene.add(light, light.target);
+  return light;
+});
+let holding;
+function pickup(item, id) {
+  if (holding) holding.item.visible = false;
+  camera.attach(item);
+  const distance = { scott: 0.5, rec: 0.29, curl: 0.77 }[id];
+  const start = item.position.clone();
+  const rotation = item.quaternion.clone();
+  const goal = new T.Quaternion().setFromEuler(
+    new T.Euler(id === "scott" ? 0.39 : 0.07, -0.24, -0.08),
+  );
+  holding = {
+    item,
+    time: 0,
+    update(dt) {
+      this.time += dt;
+      const t = T.MathUtils.smootherstep(this.time, 0, 0.46);
+      const drop = T.MathUtils.smoothstep(this.time, 1.8, 2.35);
+      const x = Math.min(0.29, camera.aspect * 0.29);
+      const y = id === "curl" ? -0.49 : -0.285;
+      item.position
+        .set(x * distance, (y - drop) * distance, -distance)
+        .lerp(start, 1 - t);
+      item.quaternion.slerpQuaternions(rotation, goal, t);
+      if (drop === 1) {
+        item.visible = false;
+        holding = null;
+      }
+    },
+  };
+}
+const doorParts = [];
+let move;
+new GLTFLoader().load(
+  "/campus.glb",
+  ({ scene: model }) => {
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow =
+        !o.material.transparent && !o.parent.name.includes("_door_");
+      o.receiveShadow = true;
+      if (o.material.transparent) {
+        o.material.depthWrite = false;
+        o.material.side = T.DoubleSide;
+      }
+      if (o.material.name === "curtain") {
+        o.material = new T.MeshPhongMaterial({
+          color: 0x28425b,
+          transparent: true,
+          opacity: 0.75,
+          depthWrite: false,
+          envMap: probe.texture,
+          combine: T.MixOperation,
+          reflectivity: 0.59,
+        });
+        windows.push(o);
+      }
+      if (o.material.name === "brick") {
+        o.material.normalMap = normalMap;
+        o.material.normalScale.set(0.56, 0.56);
+      }
+      if (o.material.name === "window") {
+        o.material.envMap = probe.texture;
+        o.material.envMapIntensity = 0.82;
+        windows.push(o);
+      }
+      if (o.material.map) o.material.map.anisotropy = 4;
+    });
+    for (const v of game.doors) {
+      for (const side of [-1, 1]) {
+        const node = model.getObjectByName(`${v.id}_door_${side}`);
+        doorParts.push({ v, node, origin: node.position.clone(), side });
+      }
+      const contacts = new T.InstancedMesh(plane, shadow, v.solids.length);
+      let count = 0;
+      for (const [x, y, w, d, a] of v.solids) {
+        if (y < 0.4 || y >= v.depth - 1 || Math.abs(x) >= v.width / 2) continue;
+        dummy.position.set(
+          v.x + x * Math.cos(v.angle) - y * Math.sin(v.angle),
+          0.069,
+          -v.y - x * Math.sin(v.angle) - y * Math.cos(v.angle),
+        );
+        dummy.rotation.set(-Math.PI / 2, v.angle + a, 0, "YXZ");
+        dummy.scale.set(w + 0.7, d + 0.7, 1);
+        dummy.updateMatrix();
+        contacts.setMatrixAt(count++, dummy.matrix);
+      }
+      contacts.count = count;
+      scene.add(contacts);
+    }
+    scene.add(model);
+    move = controls(camera, renderer.domElement, game, (id) =>
+      pickup(model.getObjectByName(`${id}_pickup`), id),
+    );
+    document.querySelector("#loading").hidden = true;
+  },
+  undefined,
+  () => {
+    document.querySelector("#loading").textContent =
+      "Campus model unavailable. Reload to try again.";
+  },
+);
 let last = performance.now(),
   sx = Infinity,
   sz = Infinity;
+const quality = document.querySelector("#quality");
+let composer;
+function configureQuality(high) {
+  if (high && !composer) {
+    composer = new EffectComposer(renderer, {
+      frameBufferType: T.HalfFloatType,
+    });
+    composer.addPass(new RenderPass(scene, camera));
+    const ao = new N8AOPostPass(scene, camera, innerWidth, innerHeight);
+    ao.setQualityMode("Low");
+    Object.assign(ao.configuration, {
+      halfRes: true,
+      aoRadius: 1.4,
+      intensity: 2.7,
+      distanceFalloff: 0.65,
+      gammaCorrection: false,
+    });
+    composer.addPass(ao);
+    const bloom = new BloomEffect({
+      intensity: 0.14,
+      luminanceThreshold: 1.5,
+      mipmapBlur: true,
+    });
+    const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
+    composer.addPass(new EffectPass(camera, bloom, tone, new SMAAEffect()));
+  }
+  quality.setAttribute("aria-pressed", String(high));
+  quality.textContent = high ? "Cinematic" : "Performance";
+}
+configureQuality(!mobile && renderer.extensions.has("EXT_color_buffer_float"));
+quality.onclick = () =>
+  configureQuality(quality.getAttribute("aria-pressed") !== "true");
 function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.25 : 1.5));
   renderer.setSize(innerWidth, innerHeight);
+  composer?.setSize(innerWidth, innerHeight);
 }
 resize();
 T.DefaultLoadingManager.onLoad = () => {
@@ -557,9 +707,35 @@ T.DefaultLoadingManager.onLoad = () => {
 };
 window.addEventListener("resize", resize);
 renderer.setAnimationLoop((now) => {
-  move(Math.min(0.08, (now - last) / 1000));
+  if (!move) return;
+  const dt = Math.min(0.08, (now - last) / 1000);
+  move(dt);
+  holding?.update(dt);
   last = now;
   const { x, z } = camera.position;
+  for (const { v, node, origin, side } of doorParts) {
+    node.position.x = origin.x + side * 1.5 * v.open * Math.cos(v.angle);
+    node.position.z = origin.z - side * 1.5 * v.open * Math.sin(v.angle);
+  }
+  const room = venues.find((v) => {
+    const p = local({ x, y: -z }, v);
+    return p.y > -24 && p.y < v.depth + 8 && Math.abs(p.x) < v.width / 2 + 6;
+  });
+  lights.forEach((light, i) => {
+    if (!room) {
+      light.intensity = 0;
+      return;
+    }
+    const u = (i % 2 ? 1 : -1) * room.width * 0.18,
+      v = room.depth * (i < 2 ? 0.23 : 0.68);
+    light.position.set(
+      room.x + u * Math.cos(room.angle) - v * Math.sin(room.angle),
+      Math.min(room.height - 0.45, 5),
+      -room.y - u * Math.sin(room.angle) - v * Math.cos(room.angle),
+    );
+    light.target.position.set(light.position.x, 0, light.position.z);
+    light.intensity = 76;
+  });
   updateTrees(x, z);
   if (Math.hypot(sx - x, sz - z) > 32) {
     sx = x;
@@ -572,5 +748,6 @@ renderer.setAnimationLoop((now) => {
     capture.update(renderer, scene);
     for (const window of windows) window.visible = true;
   }
-  renderer.render(scene, camera);
+  if (quality.getAttribute("aria-pressed") === "true") composer.render(dt);
+  else renderer.render(scene, camera);
 });
